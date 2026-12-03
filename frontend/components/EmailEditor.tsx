@@ -45,15 +45,22 @@ export function EmailEditor({
   isRegenerating = false,
 }: EmailEditorProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [showEvidenceHighlights, setShowEvidenceHighlights] = useState(true);
 
   const wordCount = countWords(body);
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     const fullText = `Subject: ${subject}\n\n${body}`;
-    navigator.clipboard.writeText(fullText);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    setCopyError("");
+    try {
+      await navigator.clipboard.writeText(fullText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+      setCopyError("Clipboard access was denied. Please select and copy the text manually.");
+    }
   };
 
   const handleOpenMailto = () => {
@@ -238,9 +245,10 @@ export function EmailEditor({
         </div>
 
         <p className="text-[11px] text-[#8FA0BE] italic">
-          Tip: You can edit the text directly at any time.
+          Tip: Switch to Raw View to edit the body directly.
         </p>
       </div>
+      {copyError && <p role="alert" className="text-xs text-rose-300">{copyError}</p>}
     </div>
   );
 }

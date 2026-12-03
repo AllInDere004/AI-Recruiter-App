@@ -17,7 +17,8 @@ const advancedSections = [
   { key: "employment_history", label: "Employment history", fields: ["company", "role", "description", "start_date", "end_date", "skills", "achievements"] },
   { key: "education_details", label: "Education dates and degrees", fields: ["institution", "degree", "field_of_study", "start_date", "end_date"] },
 ] as const;
-const lines = (value: string) => value.split("\n").map(item => item.trim()).filter(Boolean);
+const rawLines = (value: string) => value.split("\n");
+const cleanLines = (items?: string[]) => (items || []).map(item => item.trim()).filter(Boolean);
 
 export function ProfileEditor({ initialData, onSave, isSaving = false }: {
   initialData: ParsedData; onSave: (data: ParsedData) => Promise<void>; isSaving?: boolean;
@@ -40,7 +41,17 @@ export function ProfileEditor({ initialData, onSave, isSaving = false }: {
   const save = async () => {
     if (busy.current || isSaving) return;
     busy.current = true; setSaving(true); setError(""); setSaved(false);
-    try { await onSave(data); setSaved(true); }
+    const cleaned: ParsedData = {
+      ...data,
+      technical_skills: cleanLines(data.technical_skills),
+      soft_skills: cleanLines(data.soft_skills),
+      certifications: cleanLines(data.certifications),
+      achievements: cleanLines(data.achievements),
+      projects: data.projects?.map(item => ({ ...item, skills: cleanLines(item.skills), achievements: cleanLines(item.achievements) })),
+      internships: data.internships?.map(item => ({ ...item, skills: cleanLines(item.skills), achievements: cleanLines(item.achievements) })),
+      employment_history: data.employment_history?.map(item => ({ ...item, skills: cleanLines(item.skills), achievements: cleanLines(item.achievements) })),
+    };
+    try { await onSave(cleaned); setData(cleaned); setSaved(true); }
     catch (cause) { setError(messageOf(cause)); }
     finally { busy.current = false; setSaving(false); }
   };
@@ -61,7 +72,7 @@ export function ProfileEditor({ initialData, onSave, isSaving = false }: {
       <summary className="cursor-pointer font-semibold">Advanced resume details and source evidence</summary>
       <p className="text-xs text-[#8FA0BE] mt-3">Review optional details against your original resume. Only enter qualifications you possess. User edits do not independently verify a claim.</p>
       <Card className="workspace-pearl mt-4"><CardHeader><CardTitle>Skills, certifications, and achievements</CardTitle></CardHeader><CardContent className="grid sm:grid-cols-2 gap-4">
-        {advancedLists.map(([key, label]) => <label key={key} className="text-sm space-y-1"><span>{label} (one per line)</span><textarea aria-label={label} rows={4} value={text(data[key])} onChange={event => edit(key, lines(event.target.value))} className="w-full rounded-lg bg-[#0E1B38] border border-[#1E3560] p-3" /></label>)}
+        {advancedLists.map(([key, label]) => <label key={key} className="text-sm space-y-1"><span>{label} (one per line)</span><textarea aria-label={label} rows={4} value={text(data[key])} onChange={event => edit(key, rawLines(event.target.value))} className="w-full rounded-lg bg-[#0E1B38] border border-[#1E3560] p-3" /></label>)}
       </CardContent></Card>
       {advancedSections.map(section => {
         const entries = (data[section.key] || []) as unknown as Record<string, unknown>[];
@@ -69,10 +80,10 @@ export function ProfileEditor({ initialData, onSave, isSaving = false }: {
         return <Card className="workspace-pearl mt-4" key={section.key}><CardHeader><CardTitle>{section.label}</CardTitle></CardHeader><CardContent className="space-y-4">
           {entries.map((item, index) => <div className="border border-[#1E3560] rounded-lg p-4 space-y-3" key={index}><div className="grid sm:grid-cols-2 gap-3">
             {section.fields.map(key => <label key={key} className="text-xs space-y-1"><span className="capitalize">{key.replaceAll("_", " ")}{key === "skills" || key === "achievements" ? " (one per line)" : ""}</span>
-              <textarea rows={key === "description" ? 3 : 2} aria-label={`${section.key} ${index + 1} ${key}`} value={text(item[key])} onChange={event => edit(section.key, entries.map((value, position) => position === index ? { ...value, [key]: key === "skills" || key === "achievements" ? lines(event.target.value) : event.target.value || null } : value))} className="w-full rounded-lg bg-[#0E1B38] border border-[#1E3560] p-2" />
+              <textarea rows={key === "description" ? 3 : 2} aria-label={`${section.key} ${index + 1} ${key}`} value={text(item[key])} onChange={event => edit(section.key, entries.map((value, position) => position === index ? { ...value, [key]: key === "skills" || key === "achievements" ? rawLines(event.target.value) : event.target.value || null } : value))} className="w-full rounded-lg bg-[#0E1B38] border border-[#1E3560] p-2" />
             </label>)}
-          </div><Button variant="outline" size="sm" onClick={() => edit(section.key, entries.filter((_, position) => position !== index))}>Remove {section.label.toLowerCase()} entry</Button></div>)}
-          <Button variant="outline" onClick={() => edit(section.key, [...entries, empty])}>Add {section.label.toLowerCase()} entry</Button>
+          </div><Button type="button" variant="outline" size="sm" onClick={() => edit(section.key, entries.filter((_, position) => position !== index))}>Remove {section.label.toLowerCase()} entry</Button></div>)}
+          <Button type="button" variant="outline" onClick={() => edit(section.key, [...entries, empty])}>Add {section.label.toLowerCase()} entry</Button>
         </CardContent></Card>;
       })}
       <Card className="workspace-pearl mt-4"><CardHeader><CardTitle>Extracted source evidence</CardTitle></CardHeader><CardContent className="space-y-4">

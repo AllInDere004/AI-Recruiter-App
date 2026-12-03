@@ -54,6 +54,15 @@ def _reminder(value):
             "created_at": value.created_at, "updated_at": value.updated_at}
 
 
+def _listing_for_application(db: Session, user_id: int, value: Application):
+    return (
+        db.query(ExternalJobListing)
+        .join(SavedJob, SavedJob.listing_id == ExternalJobListing.id)
+        .filter(SavedJob.id == value.saved_job_id, SavedJob.user_id == user_id)
+        .first()
+    )
+
+
 @router.post("/", status_code=201)
 def create(payload: ApplicationCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     require_ready(db)
@@ -67,7 +76,7 @@ def create(payload: ApplicationCreate, db: Session = Depends(get_db), user: User
     except Exception:
         db.rollback()
         raise
-    return _application(value)
+    return _application(value, _listing_for_application(db, user.id, value))
 
 
 @router.get("/")
@@ -108,7 +117,7 @@ def update(application_id: int, payload: ApplicationUpdate, db: Session = Depend
     except Exception:
         db.rollback()
         raise
-    return _application(value)
+    return _application(value, _listing_for_application(db, user.id, value))
 
 
 @router.post("/reminders", status_code=201)

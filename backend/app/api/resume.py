@@ -52,7 +52,12 @@ async def upload_resume(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        if (file.content_type or "").split(";", 1)[0].strip().lower() != "application/pdf":
+        mime = (file.content_type or "").split(";", 1)[0].strip().lower()
+        filename_lower = (file.filename or "").strip().lower()
+        allowed_mime = mime in {"application/pdf", "application/x-pdf"} or (
+            mime in {"", "application/octet-stream"} and filename_lower.endswith(".pdf")
+        )
+        if not allowed_mime:
             raise HTTPException(status_code=415, detail="Only PDF resumes are supported (application/pdf).")
         try:
             # Retain provenance, never the uploaded PDF or its original local path.

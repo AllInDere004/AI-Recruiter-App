@@ -34,11 +34,17 @@ export function ResumeUpload({ onParsed, isLoading: parentLoading }: ResumeUploa
     if (e.target.files && e.target.files.length > 0) {
       processFile(e.target.files[0]);
     }
+    e.target.value = "";
   };
 
   const processFile = async (file: File) => {
-    if (file.type !== "application/pdf" && !file.name.endsWith(".pdf")) {
+    if (isProcessing || parentLoading) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setErrorMsg("Please upload a valid PDF document of your resume.");
+      return;
+    }
+    if (file.size === 0) {
+      setErrorMsg("The uploaded PDF is empty.");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -86,7 +92,7 @@ export function ResumeUpload({ onParsed, isLoading: parentLoading }: ResumeUploa
                 Parsing Resume with AI...
               </h4>
               <p className="text-xs text-[#8FA0BE] mt-1 max-w-sm">
-                Extracting contact details, skills, education, and experience from your resume.
+                Extracting contact details, skills, education, and experience from your resume. This usually takes 10–30 seconds.
               </p>
             </div>
           </div>

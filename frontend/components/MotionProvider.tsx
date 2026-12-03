@@ -45,13 +45,14 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
         });
       }, scope);
       const onOver = (event: PointerEvent) => {
-        if (event.pointerType === "touch") return;
-        const button = (event.target as Element).closest<HTMLElement>("button:not(:disabled), [data-motion-link]");
+        if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
+        const button = event.target.closest<HTMLElement>("button:not(:disabled), [data-motion-link]");
         if (!button || button.contains(event.relatedTarget as Node | null)) return;
         context.add(() => { gsap.to(button, { scale: 1.025, duration: 0.22, overwrite: "auto" }); });
       };
       const onOut = (event: PointerEvent) => {
-        const button = (event.target as Element).closest<HTMLElement>("button, [data-motion-link]");
+        if (!(event.target instanceof Element)) return;
+        const button = event.target.closest<HTMLElement>("button, [data-motion-link]");
         if (!button || button.contains(event.relatedTarget as Node | null)) return;
         context.add(() => { gsap.to(button, { scale: 1, duration: 0.25, overwrite: "auto", clearProps: "transform" }); });
       };

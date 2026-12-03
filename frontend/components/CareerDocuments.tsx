@@ -122,7 +122,7 @@ export function CareerDocuments({ jobId }: { jobId: number; originalResumeText?:
   async function download(format: "pdf" | "docx") {
     if (!selected?.approved || edited) return;
     const current = scope.current;
-    await act("export", async () => {
+    await act(`export-${format}`, async () => {
       const blob = await api.exportCareerDocument(selected.id, format);
       if (scope.current !== current || !current.active) return;
       const url = URL.createObjectURL(blob);
@@ -179,8 +179,8 @@ export function CareerDocuments({ jobId }: { jobId: number; originalResumeText?:
         <Button onClick={approve} isLoading={pending === "approve"} disabled={!reviewed || !!pending}>Approve reviewed document</Button>
       </div>}
       <div className="flex flex-wrap gap-3">
-        <Button variant="outline" onClick={() => download("pdf")} disabled={!selected.approved || edited || !!pending} isLoading={pending === "export"}>Download PDF</Button>
-        <Button variant="outline" onClick={() => download("docx")} disabled={!selected.approved || edited || !!pending}>Download DOCX</Button>
+        <Button variant="outline" onClick={() => download("pdf")} disabled={!selected.approved || edited || !!pending} isLoading={pending === "export-pdf"}>Download PDF</Button>
+        <Button variant="outline" onClick={() => download("docx")} disabled={!selected.approved || edited || !!pending} isLoading={pending === "export-docx"}>Download DOCX</Button>
         {selected.draft_id && <Link href={`/drafts/${selected.draft_id}`} className="text-sm text-[#FF8C38] self-center underline">Open linked email draft</Link>}
       </div>
       <p className="text-xs text-[#8FA0BE]">Exports require approval. Manual edits need a new factual review. AI suggestions and alignment scores are advisory and never guarantee an interview or ATS acceptance.</p>

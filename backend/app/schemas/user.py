@@ -4,7 +4,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
-class UserCreate(BaseModel):
+class _UserCredentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1)
 
@@ -21,7 +21,11 @@ class UserCreate(BaseModel):
         return value
 
 
-class UserLogin(UserCreate):
+class UserCreate(_UserCredentials):
+    password: str = Field(min_length=6)
+
+
+class UserLogin(_UserCredentials):
     pass
 
 

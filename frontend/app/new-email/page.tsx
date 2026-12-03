@@ -3,7 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Job, JobCreate, MatchResponse, EmailGenerateResponse, Profile, SituationKey, ToneKey } from "@/types";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { messageOf, parsedProfile } from "@/lib/presenters";
 import { CareerIntelligence } from "@/components/CareerIntelligence";
 import { CareerDocuments } from "@/components/CareerDocuments";
@@ -22,7 +22,28 @@ function Wizard() {
   const [step,setStep] = useState(1); const [situation,setSituation] = useState<SituationKey>("apply"); const [tone,setTone] = useState<ToneKey>("professional");
   const [notes,setNotes] = useState(""); const [match,setMatch] = useState<MatchResponse | null>(null); const [result,setResult] = useState<EmailGenerateResponse | null>(null);
   const [subject,setSubject] = useState(""); const [body,setBody] = useState(""); const [loading,setLoading] = useState(true); const [busy,setBusy] = useState(""); const [error,setError] = useState("");
-  useEffect(() => { let active = true; Promise.all([api.getProfile(),api.getJobs()]).then(([savedProfile,savedJobs]) => { if (!active) return; setProfile(savedProfile); setJobs(savedJobs); const selected = savedJobs.find(item => item.id === Number(params.get("job_id"))); if (selected) { setJob(selected); setStep(2); } const requested = params.get("situation"); if (["apply","cold_email","follow_up","thank_you","referral","reply_recruiter","internship"].includes(requested || "")) setSituation(requested as SituationKey); }).catch(cause => { if (active) setError(messageOf(cause)); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [params]);
+  useEffect(() => {
+    let active = true;
+    const profilePromise = api.getProfile().catch(cause => {
+      if (cause instanceof ApiError && cause.status === 404) return null;
+      throw cause;
+    });
+    Promise.all([profilePromise, api.getJobs()])
+      .then(([savedProfile, savedJobs]) => {
+        if (!active) return;
+        setProfile(savedProfile);
+        setJobs(savedJobs);
+        const selected = savedJobs.find(item => item.id === Number(params.get("job_id")));
+        if (selected) { setJob(selected); setStep(2); }
+        const requested = params.get("situation");
+        if (["apply", "cold_email", "follow_up", "thank_you", "referral", "reply_recruiter", "internship"].includes(requested || "")) {
+          setSituation(requested as SituationKey);
+        }
+      })
+      .catch(cause => { if (active) setError(messageOf(cause)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [params]);
   const analyze = async (data: JobCreate) => { if (actionBusy.current) throw new Error("Please wait for the current action to finish."); actionBusy.current = true; setBusy("analyze"); try { const saved = await api.analyzeJob(data); setJobs(previous => [saved,...previous]); return saved; } finally { actionBusy.current = false; setBusy(""); } };
   const compare = async () => { if (!job || actionBusy.current) return; actionBusy.current = true; setError(""); setBusy("match"); try { setMatch(await api.compareMatch(job.id)); setStep(3); } catch (cause) { setError(messageOf(cause)); } finally { actionBusy.current = false; setBusy(""); } };
   const generate = async (overrideTone?: string) => { if (!job || actionBusy.current) return; actionBusy.current = true; setError(""); setBusy("generate"); try { const generated = await api.generateEmail({ job_id:job.id,situation,tone:overrideTone || tone,custom_notes:notes || null }); setResult(generated); setSubject(generated.subject_line); setBody(generated.body); setStep(4); } catch (cause) { setError(messageOf(cause)); } finally { actionBusy.current = false; setBusy(""); } };

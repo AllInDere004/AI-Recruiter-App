@@ -64,6 +64,7 @@ async def invalid_request(request, error):
         "float_parsing": "Expected a number.", "bool_type": "Expected true or false.",
         "bool_parsing": "Expected true or false.", "json_invalid": "Invalid JSON body.",
         "literal_error": "Choose one of the supported values.",
+        "value_error": "Invalid value.",
     }
     details = []
     for item in error.errors():
@@ -71,7 +72,19 @@ async def invalid_request(request, error):
         # Locations can contain arbitrary client-provided dictionary keys.
         location = item.get("loc", ())
         origin = location[0] if location and location[0] in {"body", "query", "path", "header", "cookie"} else "body"
-        details.append({"loc": [origin], "msg": messages.get(kind, "Invalid value."), "type": kind})
+        field = location[-1] if location else None
+        msg = messages.get(kind, "Invalid value.")
+        if kind == "value_error":
+            if field == "email":
+                msg = "Enter a valid email address."
+            elif field == "password":
+                msg = "Password must be at most 72 UTF-8 bytes and contain no null characters."
+        elif kind == "string_too_short":
+            if field == "password":
+                msg = "Password must be at least 6 characters."
+            elif field in {"title", "application_url", "description", "email"}:
+                msg = f"{field.replace('_', ' ').capitalize()} cannot be empty."
+        details.append({"loc": [origin], "msg": msg, "type": kind})
     return JSONResponse(status_code=422, content={"detail": details})
 
 

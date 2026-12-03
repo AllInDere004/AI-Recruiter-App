@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -27,7 +27,11 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(true);
+
+  useEffect(() => {
+    setIsDark(document.documentElement.classList.contains("dark"));
+  }, []);
 
   // Toggle dark mode class on documentElement
   const toggleTheme = () => {
@@ -237,7 +241,7 @@ export function Sidebar() {
                 {user?.email || "Your account"}
               </p>
               <p className="text-[11px] text-[#8FA0BE] truncate">
-                {user?.email || "student@university.edu"}
+                {user?.email || "Loading account..."}
               </p>
             </div>
             <button
